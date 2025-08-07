@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>David's Shopping List</title>
+  <style>
+    html {
+      font-size: 100%;
+      box-sizing: border-box;
+    }
+    *, *::before, *::after {
+      box-sizing: inherit;
+    }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      line-height: 1.5;
+      margin: 0;
+      padding: 1em;
+      max-width: 600px;
+      margin-left: auto;
+      margin-right: auto;
+      color: black;
+      background: white;
+    }
+    textarea {
+      display: block;
+      width: 100%;
+      min-height: 5em;
+      max-height: 50vh;
+      overflow-y: hidden;
+      transition: height 0.2s ease-out;
+      font-size: 1rem;
+      padding: 0.5em;
+      margin-bottom: 1em;
+      border-radius: 4px;
+      border: 1px solid #ccc;
+      box-sizing: border-box;
+    }
+    #save-status {
+      font-size: 0.9rem;
+      color: #666;
+      min-height: 1.2em;
+      margin-bottom: 1em;
+    }
+    button {
+      font-size: 1rem;
+      padding: 0.5em 1em;
+      cursor: pointer;
+      border-radius: 4px;
+      border: none;
+      background: #007bff;
+      color: white;
+      transition: background 0.2s;
+      margin-right: 0.5em;
+    }
+    button:hover {
+      background: #0056b3;
+    }
+    .button-row {
+      margin-top: 1em;
+    }
+  </style>
+</head>
+<body>
+  <h1>David's Shopping List</h1>
+
+  <form method="post" id="shop-form">
+    <textarea
+      id="items-input"
+      name="items"
+      placeholder="Enter one item per line…">{{ saved_items }}</textarea>
+
+    <div id="save-status" aria-live="polite"></div>
+
+    <div class="button-row">
+      <button type="button" onclick="location.href='/print'">Print List</button>
+      <button type="submit">Save List</button>
+      <button type="button" id="clear-all">Clear All</button>
+    </div>
+  </form>
+
+  <script>
+    const textarea = document.getElementById('items-input');
+    const statusEl = document.getElementById('save-status');
+    const form = document.getElementById('shop-form');
+    const clearBtn = document.getElementById('clear-all');
+
+    function adjustHeight() {
+      textarea.style.height = 'auto';
+      textarea.style.height = textarea.scrollHeight + 'px';
+    }
+
+    function autoCapitalize() {
+      const newVal = textarea.value.replace(/\b\w/g, c => c.toUpperCase());
+      if (newVal !== textarea.value) textarea.value = newVal;
+    }
+
+    function showStatus(msg) {
+      statusEl.textContent = msg;
+    }
+
+    const AUTO_SAVE_INTERVAL = 10000;
+    const DEBOUNCE_DELAY = 2000;
+    let saveTimeout = null;
+    let lastSaved = '';
+
+    function scheduleAutoSave() {
+      clearTimeout(saveTimeout);
+      saveTimeout = setTimeout(autoSave, DEBOUNCE_DELAY);
+    }
+
+    function autoSave() {
+      if (textarea.value === lastSaved) return;
+      showStatus('Saving…');
+      fetch('/autosave', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ items: textarea.value })
+      }).then(() => {
+        lastSaved = textarea.value;
+        showStatus('All changes saved');
+        setTimeout(() => {
+          if (statusEl.textContent === 'All changes saved') {
+            statusEl.textContent = '';
+          }
+        }, 3000);
+      }).catch(() => showStatus('Save failed'));
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      autoCapitalize();
+      adjustHeight();
+      lastSaved = textarea.value;
+      setInterval(autoSave, AUTO_SAVE_INTERVAL);
+    });
+
+    textarea.addEventListener('input', () => {
+      autoCapitalize();
+      adjustHeight();
+      scheduleAutoSave();
+    });
+
+    clearBtn.addEventListener('click', () => {
+      if (confirm('Really clear the entire list?')) {
+        textarea.value = '';
+        adjustHeight();
+        form.submit();
+      }
+    });
+  </script>
+</body>
+</html>
